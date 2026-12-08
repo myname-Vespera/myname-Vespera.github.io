@@ -1,0 +1,365 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"><title>给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解 | Vespera</title><meta name="keywords" content="CTF,Crypto,RSA,DSA,数论"><meta name="author" content="vspera"><meta name="copyright" content="vspera"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#f2f5fa"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-touch-fullscreen" content="yes"><meta name="apple-mobile-web-app-title" content="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解"><meta name="application-name" content="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="#f2f5fa"><meta property="og:type" content="article"><meta property="og:title" content="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解"><meta property="og:url" content="https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/index.html"><meta property="og:site_name" content="Vespera"><meta property="og:description" content="四个 256 位素数相乘的 n，看起来没法分解；但它把 φ 一起给了。更巧的是两处签名用了同一个随机数 k。一道题同时踩中「已知 φ 分解」和「DSA 复用 k」两个经典坑。"><meta property="og:locale" content="zh-CN"><meta property="og:image" content="https://myname-vespera.github.io/images/cover.svg"><meta property="article:author" content="vspera"><meta property="article:tag" content="友利奈绪,Charlotte,夏洛特,星之海学园,二次元,博客"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="https://myname-vespera.github.io/images/cover.svg"><meta name="description" content="四个 256 位素数相乘的 n，看起来没法分解；但它把 φ 一起给了。更巧的是两处签名用了同一个随机数 k。一道题同时踩中「已知 φ 分解」和「DSA 复用 k」两个经典坑。"><link rel="shortcut icon" href="/favicon.ico"><link rel="canonical" href="https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/"><link rel="preconnect" href="//cdn.cbd.int"/><meta name="google-site-verification" content="xxx"/><meta name="baidu-site-verification" content="code-xxx"/><meta name="msvalidate.01" content="xxx"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.cbd.int/@fancyapps/ui@6.1.6/dist/fancybox/fancybox.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  linkPageTop: undefined,
+  peoplecanvas: {"enable":true,"img":"https://upload-bbs.miyoushe.com/upload/2024/07/27/125766904/ba62475f396df9de3316a08ed9e65d86_5680958632268053399..png"},
+  postHeadAiDescription: {"enable":true,"gptName":"AnZhiYu","mode":"local","switchBtn":false,"btnLink":"https://afdian.net/item/886a79d4db6711eda42a52540025c377","randomNum":3,"basicWordCount":1000,"key":"xxxx","Referer":"https://xx.xx/"},
+  diytitle: {"enable":true,"leaveTitle":"w(ﾟДﾟ)w 不要走！再看看嘛！","backTitle":"♪(^∇^*)欢迎肥来！"},
+  LA51: undefined,
+  greetingBox: undefined,
+  twikooEnvId: '',
+  commentBarrageConfig:undefined,
+  music_page_default: "nav_music",
+  root: '/',
+  preloader: undefined,
+  friends_vue_info: undefined,
+  navMusic: false,
+  mainTone: undefined,
+  authorStatus: undefined,
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"languages":{"hits_empty":"找不到您查询的内容：${query}"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":720},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    simplehomepage: true,
+    post: false
+  },
+  runtime: '天',
+  date_suffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: {"copy":true,"copyrightEbable":false,"limitCount":50,"languages":{"author":"作者: vspera","link":"链接: ","source":"来源: Vespera","info":"著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。","copySuccess":"复制成功，复制和转载请标注本文地址"}},
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.cbd.int/flickr-justified-gallery@2.2.0/dist/fjGallery.min.js',
+      css: 'https://cdn.cbd.int/flickr-justified-gallery@2.2.0/dist/fjGallery.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  shortcutKey: undefined,
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  configTitle: 'Vespera',
+  title: '给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解',
+  postAI: '',
+  pageFillDescription: '先看它到底给了什么, 为什么给了 φ 就等于给了钥匙, 那两个被注释掉的 m 是什么, 真正致命的是 k, 完整脚本, 这题让我记住的两件事多素数签名按解题时的思路顺序复盘题目入口源码注释里的输出数据最终解题链已知分解还原被签名的两条消息复用解出私钥这题的题面其实已经把答案写在一半了名字叫而真的就明晃晃打印在源码注释里剩下的一半藏在那个只生成一次的上先看它到底给了什么源码不复杂去掉干扰后核心就这几行四个位素数只生成了一次三个观察是位由四个位素数乘起来的单看基本没救位因子约位十进制常规资源下根本摸不到给了这是一把钥匙多素数也不例外两次签名共用同一个所以注释里和是同一个数这不是巧合是漏洞为什么给了就等于给了钥匙以前做两素数时已知的解法是背下来的然后解一元二次方程所以第一次看到四个素数时我愣了一下这个公式没法用了但其实那条公式只是特例真正起作用的不是而是我们能造出的一个倍数是的倍数只要手里有的倍数就有标准的分解流程把它写成为奇数随机取先算再反复平方总有一次会撞上而上一轮的既不是也不是这时就是一个非平凡因子拆出来的两块可能还是合数但对子模数来说仍然是它的倍数所以同一个可以一路用到拆干净不需要重新算本题四个因子都稳定解得出来拼起来验算成立这一步给我的教训是别背公式记结论背后的为什么能用公式会随参数个数失效原理不会那两个被注释掉的是什么最小最大中间两个排过序所以顺序是确定的四个因子按大小排好后第个配第个第个配第个这个配对方式没有歧义有个小细节值得留意用的是最小字节编码不补零本题两条消息都是字节首字节所以直接转就行但如果哪次和刚好是字节手动补了个前导零哈希就对不上了这种地方不看一眼实现很容易翻车真正致命的是的签名式子是两条消息同一个于是也相同两式相减直接消掉拿到就回到任意一条式子而源码里私钥本身就是也不是随便写的它保证了能塞进模数里顺带说明作者就打算让你这么拿顺带说一句题面有个小笔误被了两次的值其实就是不影响解题只要确认两次签名的相同就够了完整脚本依赖只有判素用的自带小素数试除不需要第二届长城杯是的倍数用它找非平凡平方根拆解分解失败重跑一次跑出来是这样分解为个素数两条签名均验证通过最后那两行是我给自己加的保险用恢复出来的重新算一遍两条签名和题面给的值比只有一模一样才算解对不然很可能只是碰上了一个凑巧的数这题让我记住的两件事第一公式是特例原理才是通法四素数一摆出来立刻失效但的倍数找非平凡平方根这条路对所有素数个数都成立第二密码题里最贵的错误通常只有两三行这题的四素数位参数看着都很唬人实际致命点只是少生成了一次真实协议里这类问题的名字叫上出过不少实际事故至于本身私钥就是它的那一刻这题就已经结束了',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-08 15:19:56',
+  postMainColor: '',
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0b1220')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f2f5fa')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/custom.css"><meta name="generator" content="Hexo 8.1.2"></head><body data-type="anzhiyu"><div id="web_bg"></div><div id="an_music_bg"></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><div id="nav-group"><span id="blog_name"><a id="site-name" href="/" accesskey="h"><div class="title">Vespera</div><i class="anzhiyufont anzhiyu-icon-house-chimney"></i></a></span><div class="mask-name-container"><div id="name-container"><a id="page-name" href="javascript:anzhiyu.scrollToDest(0, 500)">PAGE_NAME</a></div></div><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 文章</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/archives/"><i class="anzhiyufont anzhiyu-icon-box-archive faa-tada" style="font-size: 0.9em;"></i><span> 归档</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/categories/"><i class="anzhiyufont anzhiyu-icon-shapes faa-tada" style="font-size: 0.9em;"></i><span> 分类</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags faa-tada" style="font-size: 0.9em;"></i><span> 标签</span></a></li></ul></div></div></div><div id="nav-right"><div class="nav-button" id="randomPost_button"><a class="site-page" onclick="toRandomPost()" title="随机前往一个文章" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-dice"></i></a></div><div class="nav-button" id="search-button"><a class="site-page social-icon search" href="javascript:void(0);" title="搜索🔍" accesskey="s"><i class="anzhiyufont anzhiyu-icon-magnifying-glass"></i><span> 搜索</span></a></div><input id="center-console" type="checkbox"/><label class="widget" for="center-console" title="中控台" onclick="anzhiyu.switchConsole();"><i class="left"></i><i class="widget center"></i><i class="widget right"></i></label><div id="console"><div class="console-card-group-reward"><ul class="reward-all console-card"><li class="reward-item"><a href="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-weichat.png" target="_blank"><img class="post-qr-code-img" alt="微信" src="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-weichat.png"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-alipay.png" target="_blank"><img class="post-qr-code-img" alt="支付宝" src="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-alipay.png"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div><div class="console-card-group"><div class="console-card-group-left"><div class="console-card" id="card-newest-comments"><div class="card-content"><div class="author-content-item-tips">互动</div><span class="author-content-item-title"> 最新评论</span></div><div class="aside-list"><span>正在加载中...</span></div></div></div><div class="console-card-group-right"><div class="console-card tags"><div class="card-content"><div class="author-content-item-tips">兴趣点</div><span class="author-content-item-title">寻找你感兴趣的领域</span><div class="card-tags"><div class="item-headline"></div><div class="card-tag-cloud"><a href="/tags/CTF/" style="font-size: 1.05rem;">CTF<sup>2</sup></a><a href="/tags/Crypto/" style="font-size: 1.05rem;">Crypto<sup>1</sup></a><a href="/tags/DSA/" style="font-size: 1.05rem;">DSA<sup>1</sup></a><a href="/tags/Jasypt/" style="font-size: 1.05rem;">Jasypt<sup>1</sup></a><a href="/tags/Misc/" style="font-size: 1.05rem;">Misc<sup>1</sup></a><a href="/tags/RSA/" style="font-size: 1.05rem;">RSA<sup>1</sup></a><a href="/tags/Wireshark/" style="font-size: 1.05rem;">Wireshark<sup>1</sup></a><a href="/tags/%E6%95%B0%E8%AE%BA/" style="font-size: 1.05rem;">数论<sup>1</sup></a><a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 1.05rem;">流量分析<sup>1</sup></a></div></div><hr/></div></div><div class="console-card history"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-box-archiv"></i><span>文章</span></div><div class="card-archives"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-archive"></i><span>归档</span></div><ul class="card-archive-list"><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/12/"><span class="card-archive-list-date">十二月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">1</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/11/"><span class="card-archive-list-date">十一月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">1</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/10/"><span class="card-archive-list-date">十月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">2</span><span>篇</span></div></a></li></ul></div><hr/></div></div></div><div class="button-group"><div class="console-btn-item"><a class="darkmode_switchbutton" title="显示模式切换" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-moon"></i></a></div><div class="console-btn-item" id="consoleHideAside" onclick="anzhiyu.hideAsideBtn()" title="边栏显示控制"><a class="asideSwitch"><i class="anzhiyufont anzhiyu-icon-arrows-left-right"></i></a></div></div><div class="console-mask" onclick="anzhiyu.hideConsole()" href="javascript:void(0);"></div></div><div class="nav-button" id="nav-totop"><a class="totopbtn" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i><span id="percent" onclick="anzhiyu.scrollToDest(0,500)">0</span></a></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);" title="切换"><i class="anzhiyufont anzhiyu-icon-bars"></i></a></div></div></div></nav><div id="post-info"><div id="post-firstinfo"><div class="meta-firstline"><a class="post-meta-original">原创</a><span class="post-meta-categories"><span class="post-meta-separator"></span><i class="anzhiyufont anzhiyu-icon-inbox post-meta-icon"></i><a class="post-meta-categories" href="/categories/CTF/" itemprop="url">CTF</a></span><span class="article-meta tags"><a class="article-meta__tags" href="/tags/CTF/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>CTF</span></a><a class="article-meta__tags" href="/tags/Crypto/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>Crypto</span></a><a class="article-meta__tags" href="/tags/RSA/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>RSA</span></a><a class="article-meta__tags" href="/tags/DSA/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>DSA</span></a><a class="article-meta__tags" href="/tags/%E6%95%B0%E8%AE%BA/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>数论</span></a></span></div></div><h1 class="post-title" itemprop="name headline">给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="anzhiyufont anzhiyu-icon-calendar-days post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" itemprop="dateCreated datePublished" datetime="2026-12-08T07:20:00.000Z" title="发表于 2026-12-08 15:20:00">2026-12-08</time><span class="post-meta-separator"></span><i class="anzhiyufont anzhiyu-icon-history post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" itemprop="dateCreated datePublished" datetime="2026-12-08T07:19:56.946Z" title="更新于 2026-12-08 15:19:56">2026-12-08</time></span></div><div class="meta-secondline"></div></div></div><section class="main-hero-waves-area waves-area"><svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto"><defs><path id="gentle-wave" d="M -160 44 c 30 0 58 -18 88 -18 s 58 18 88 18 s 58 -18 88 -18 s 58 18 88 18 v 44 h -352 Z"></path></defs><g class="parallax"><use href="#gentle-wave" x="48" y="0"></use><use href="#gentle-wave" x="48" y="3"></use><use href="#gentle-wave" x="48" y="5"></use><use href="#gentle-wave" x="48" y="7"></use></g></svg></section><div id="post-top-cover"><img class="nolazyload" id="post-top-bg" src="/images/cover.svg"></div></header><main id="blog-container"><div class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container" itemscope itemtype="https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/"><header><a class="post-meta-categories" href="/categories/CTF/" itemprop="url">CTF</a><a href="/tags/CTF/" tabindex="-1" itemprop="url">CTF</a><a href="/tags/Crypto/" tabindex="-1" itemprop="url">Crypto</a><a href="/tags/RSA/" tabindex="-1" itemprop="url">RSA</a><a href="/tags/DSA/" tabindex="-1" itemprop="url">DSA</a><a href="/tags/%E6%95%B0%E8%AE%BA/" tabindex="-1" itemprop="url">数论</a><h1 id="CrawlerTitle" itemprop="name headline">给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解</h1><span itemprop="author" itemscope itemtype="http://schema.org/Person">vspera</span><time itemprop="dateCreated datePublished" datetime="2026-12-08T07:20:00.000Z" title="发表于 2026-12-08 15:20:00">2026-12-08</time><time itemprop="dateCreated datePublished" datetime="2026-12-08T07:19:56.946Z" title="更新于 2026-12-08 15:19:56">2026-12-08</time></header><blockquote>
+<p><strong>Crypto · 多素数 RSA + DSA 签名 · 按解题时的思路顺序复盘</strong></p>
+<p>题目入口：<code>known_phi.zip</code> → <code>task.py</code>（源码 + 注释里的输出数据）</p>
+<p>最终 flag：<code>flag{ea16de7-1981-11ed-b58f}</code></p>
+<p>解题链：已知 φ 分解 n → 还原被签名的两条消息 → 复用 k 解出 DSA 私钥</p>
+</blockquote>
+<p>这题的题面其实已经把答案写在一半了——名字叫 <code>known_phi</code>，而 <code>phi</code> 真的就明晃晃打印在源码注释里。剩下的一半藏在 <code>sign(m, k, ...)</code> 那个只生成一次的 <code>k</code> 上。</p>
+<h2 id="先看它到底给了什么"><a href="#先看它到底给了什么" class="headerlink" title="先看它到底给了什么"></a>先看它到底给了什么</h2><p>源码不复杂，去掉干扰后核心就这几行：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">sign</span>(<span class="params">m, k, x, p, q, g</span>):</span><br><span class="line">    hm = bytes_to_long(sha256(m).digest())</span><br><span class="line">    r = <span class="built_in">pow</span>(g, k, p) % q</span><br><span class="line">    s = (hm + x*r) * inverse(k, q) % q</span><br><span class="line">    <span class="keyword">return</span> r, s</span><br><span class="line"></span><br><span class="line">n, phi, n_factors = gen(<span class="number">256</span>)          <span class="comment"># n = p*q*r*s，四个 256 位素数</span></span><br><span class="line">n_factors = <span class="built_in">sorted</span>(n_factors)</span><br><span class="line">m1 = long_to_bytes(n_factors[<span class="number">0</span>] + n_factors[<span class="number">3</span>])</span><br><span class="line">m2 = long_to_bytes(n_factors[<span class="number">1</span>] + n_factors[<span class="number">2</span>])</span><br><span class="line"></span><br><span class="line">key = DSA.generate(<span class="number">2048</span>)</span><br><span class="line"><span class="keyword">assert</span> q &gt; x                          <span class="comment"># x = bytes_to_long(flag)</span></span><br><span class="line">k = random.randint(<span class="number">1</span>, q-<span class="number">1</span>)            <span class="comment"># ← 只生成了一次</span></span><br><span class="line">r1, s1 = sign(m1, k, x, p, q, g)</span><br><span class="line">r2, s2 = sign(m2, k, x, p, q, g)</span><br></pre></td></tr></table></figure>
+
+<p>三个观察：</p>
+<ol>
+<li><code>n</code> 是 1024 位、由四个 256 位素数乘起来的。单看 <code>n</code> 基本没救——256 位因子约 77 位十进制，ECM 常规资源下根本摸不到。</li>
+<li><code>phi</code> 给了。<strong>这是一把钥匙</strong>，多素数也不例外。</li>
+<li>两次签名共用同一个 <code>k</code>，所以注释里 <code>r1</code> 和 <code>r2</code> 是同一个数。这不是巧合，是漏洞。</li>
+</ol>
+<h2 id="为什么给了-φ-就等于给了钥匙"><a href="#为什么给了-φ-就等于给了钥匙" class="headerlink" title="为什么给了 φ 就等于给了钥匙"></a>为什么给了 φ 就等于给了钥匙</h2><p>以前做两素数 RSA 时，已知 <code>phi</code> 的解法是背下来的：<code>p + q = n - phi + 1</code>，然后解一元二次方程。所以第一次看到「四个素数」时我愣了一下——这个公式没法用了。</p>
+<p>但其实那条公式只是特例。真正起作用的不是 <code>p+q</code>，而是我们能造出 <strong>λ(n) 的一个倍数</strong>：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">d = e⁻¹ mod φ        ⟹   e·d − 1 ≡ 0 (mod φ)</span><br><span class="line">                     ⟹   e·d − 1 是 λ(n) 的倍数</span><br></pre></td></tr></table></figure>
+
+<p>只要手里有 λ(n) 的倍数，就有标准的分解流程：把它写成 <code>2^t · u</code>（<code>u</code> 为奇数），随机取 <code>a</code>，先算 <code>a^u</code>，再反复平方。总有一次会撞上「<code>y ≡ 1 (mod n)</code>，而上一轮的 <code>x</code> 既不是 <code>1</code> 也不是 <code>n−1</code>」——这时 <code>gcd(x−1, n)</code> 就是一个非平凡因子。</p>
+<p>拆出来的两块可能还是合数，但对子模数来说，<code>e·d−1</code> 仍然是它 φ 的倍数，所以<strong>同一个 <code>d</code> 可以一路用到拆干净</strong>，不需要重新算。本题 <code>e·d − 1 = 2^9 · u</code>，四个因子都稳定解得出来，拼起来验算 <code>p·q·r·s == n</code> 成立。</p>
+<p>这一步给我的教训是：别背公式，记结论背后的「为什么能用」。公式会随参数个数失效，原理不会。</p>
+<h2 id="那两个被注释掉的-m-是什么"><a href="#那两个被注释掉的-m-是什么" class="headerlink" title="那两个被注释掉的 m 是什么"></a>那两个被注释掉的 m 是什么</h2><figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">m1 = long_to_bytes(n_factors[<span class="number">0</span>] + n_factors[<span class="number">3</span>])   <span class="comment"># 最小 + 最大</span></span><br><span class="line">m2 = long_to_bytes(n_factors[<span class="number">1</span>] + n_factors[<span class="number">2</span>])   <span class="comment"># 中间两个</span></span><br></pre></td></tr></table></figure>
+
+<p><code>n_factors</code> 排过序，所以顺序是确定的。四个因子按大小排好后，第 1 个配第 4 个、第 2 个配第 3 个，这个配对方式没有歧义。</p>
+<p>有个小细节值得留意：<code>long_to_bytes</code> 用的是<strong>最小字节编码</strong>，不补零。本题两条消息都是 33 字节、首字节 <code>0x01</code>，所以直接转就行；但如果哪次和刚好是 31 字节，手动补了个前导零，哈希就对不上了。这种地方不看一眼实现很容易翻车。</p>
+<h2 id="真正致命的是-k"><a href="#真正致命的是-k" class="headerlink" title="真正致命的是 k"></a>真正致命的是 k</h2><p>DSA 的签名式子是：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">s = (h + x·r) · k⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>两条消息、<strong>同一个</strong> <code>k</code>，于是 <code>r</code> 也相同。两式相减，<code>x</code> 直接消掉：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">s1 − s2 = (h1 − h2) · k⁻¹ mod q</span><br><span class="line">⟹  k = (h1 − h2) · (s1 − s2)⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>拿到 <code>k</code> 就回到任意一条式子：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">x = (s1·k − h1) · r⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>而源码里 <code>x = bytes_to_long(flag)</code>，私钥本身就是 flag。<code>assert q &gt; x</code> 也不是随便写的——它保证了 flag 能塞进模数里，顺带说明作者就打算让你这么拿。</p>
+<p>顺带说一句，题面有个小笔误：<code>s1</code> 被 <code>print</code> 了两次，<code>r2</code> 的值其实就是 <code>r1</code>。不影响解题，只要确认两次签名的 <code>r</code> 相同就够了。</p>
+<h2 id="完整脚本"><a href="#完整脚本" class="headerlink" title="完整脚本"></a>完整脚本</h2><p>依赖只有 pycryptodome，判素用的自带小素数试除 + Miller-Rabin，不需要 sympy：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># -*- coding: utf-8 -*-</span></span><br><span class="line"><span class="string">&quot;&quot;&quot;第二届长城杯 - Crypto - known_phi&quot;&quot;&quot;</span></span><br><span class="line"><span class="keyword">from</span> math <span class="keyword">import</span> gcd</span><br><span class="line"><span class="keyword">from</span> random <span class="keyword">import</span> randrange</span><br><span class="line"><span class="keyword">from</span> hashlib <span class="keyword">import</span> sha256</span><br><span class="line"><span class="keyword">from</span> Crypto.Util.number <span class="keyword">import</span> long_to_bytes, inverse</span><br><span class="line"></span><br><span class="line">n = <span class="number">104228256293611313959676852310116852553951496121352860038971098657350022997841589403091722735802150153734050783858816709247647536393314564077002364012463220999962114186339228164032217361145009468516448617173972835797623658266515762201804936729547278758839604969469770650218191574897316410254695420895895051693</span></span><br><span class="line">phi = <span class="number">104228256293611313959676852310116852553951496121352860038971098657350022997837434645707418205268240995284026522165519145773852565112344453740579163420312890001524537570675468046604347184376661743552799809753709321949095844960227307733389258381950812717245522599433727311919405966404418872873961877021696812800</span></span><br><span class="line">q = <span class="number">24513014442114004234202354110477737650785387286781126308169912007819</span></span><br><span class="line">s1 = <span class="number">764450933738974696530033347966845551587903750431946039815672438603</span></span><br><span class="line">r1 = <span class="number">8881880595434882344509893789458546908449907797285477983407324325035</span></span><br><span class="line">r2 = <span class="number">8881880595434882344509893789458546908449907797285477983407324325035</span></span><br><span class="line">s2 = <span class="number">22099482232399385060035569388467035727015978742301259782677969649659</span></span><br><span class="line">e = <span class="number">65537</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">is_prime</span>(<span class="params">x, rounds=<span class="number">24</span></span>):</span><br><span class="line">    <span class="keyword">if</span> x &lt; <span class="number">2</span>:</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">False</span></span><br><span class="line">    <span class="keyword">for</span> p <span class="keyword">in</span> (<span class="number">2</span>, <span class="number">3</span>, <span class="number">5</span>, <span class="number">7</span>, <span class="number">11</span>, <span class="number">13</span>, <span class="number">17</span>, <span class="number">19</span>, <span class="number">23</span>, <span class="number">29</span>, <span class="number">31</span>, <span class="number">37</span>):</span><br><span class="line">        <span class="keyword">if</span> x % p == <span class="number">0</span>:</span><br><span class="line">            <span class="keyword">return</span> x == p</span><br><span class="line">    d, s = x - <span class="number">1</span>, <span class="number">0</span></span><br><span class="line">    <span class="keyword">while</span> d % <span class="number">2</span> == <span class="number">0</span>:</span><br><span class="line">        d //= <span class="number">2</span></span><br><span class="line">        s += <span class="number">1</span></span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(rounds):</span><br><span class="line">        a = randrange(<span class="number">2</span>, x - <span class="number">1</span>)</span><br><span class="line">        y = <span class="built_in">pow</span>(a, d, x)</span><br><span class="line">        <span class="keyword">if</span> y <span class="keyword">in</span> (<span class="number">1</span>, x - <span class="number">1</span>):</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(s - <span class="number">1</span>):</span><br><span class="line">            y = <span class="built_in">pow</span>(y, <span class="number">2</span>, x)</span><br><span class="line">            <span class="keyword">if</span> y == x - <span class="number">1</span>:</span><br><span class="line">                <span class="keyword">break</span></span><br><span class="line">        <span class="keyword">else</span>:</span><br><span class="line">            <span class="keyword">return</span> <span class="literal">False</span></span><br><span class="line">    <span class="keyword">return</span> <span class="literal">True</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">factor_with_phi</span>(<span class="params">N, phi</span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;e*d-1 是 lambda(N) 的倍数，用它找非平凡平方根拆解 N&quot;&quot;&quot;</span></span><br><span class="line">    d = inverse(e, phi)</span><br><span class="line">    k, t, u = e * d - <span class="number">1</span>, <span class="number">0</span>, e * d - <span class="number">1</span></span><br><span class="line">    <span class="keyword">while</span> u % <span class="number">2</span> == <span class="number">0</span>:</span><br><span class="line">        u //= <span class="number">2</span></span><br><span class="line">        t += <span class="number">1</span></span><br><span class="line">    out, stack = [], [N]</span><br><span class="line">    <span class="keyword">while</span> stack:</span><br><span class="line">        cur = stack.pop()</span><br><span class="line">        <span class="keyword">if</span> cur == <span class="number">1</span>:</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        <span class="keyword">if</span> is_prime(cur):</span><br><span class="line">            out.append(cur)</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        f = <span class="literal">None</span></span><br><span class="line">        <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(<span class="number">200</span>):</span><br><span class="line">            a = randrange(<span class="number">2</span>, cur - <span class="number">1</span>)</span><br><span class="line">            x = <span class="built_in">pow</span>(a, u, cur)</span><br><span class="line">            <span class="keyword">if</span> x <span class="keyword">in</span> (<span class="number">1</span>, cur - <span class="number">1</span>):</span><br><span class="line">                <span class="keyword">continue</span></span><br><span class="line">            <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(t):</span><br><span class="line">                y = <span class="built_in">pow</span>(x, <span class="number">2</span>, cur)</span><br><span class="line">                <span class="keyword">if</span> y == <span class="number">1</span>:</span><br><span class="line">                    g = gcd(x - <span class="number">1</span>, cur)</span><br><span class="line">                    <span class="keyword">if</span> <span class="number">1</span> &lt; g &lt; cur:</span><br><span class="line">                        f = g</span><br><span class="line">                    <span class="keyword">break</span></span><br><span class="line">                <span class="keyword">if</span> y == cur - <span class="number">1</span>:</span><br><span class="line">                    <span class="keyword">break</span></span><br><span class="line">                x = y</span><br><span class="line">            <span class="keyword">if</span> f:</span><br><span class="line">                <span class="keyword">break</span></span><br><span class="line">        <span class="keyword">if</span> f <span class="keyword">is</span> <span class="literal">None</span>:</span><br><span class="line">            <span class="keyword">raise</span> RuntimeError(<span class="string">&quot;分解失败，重跑一次&quot;</span>)</span><br><span class="line">        stack.extend([f, cur // f])</span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">sorted</span>(out)</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 1</span></span><br><span class="line">primes = factor_with_phi(n, phi)</span><br><span class="line"><span class="keyword">assert</span> <span class="built_in">len</span>(primes) == <span class="number">4</span> <span class="keyword">and</span> primes[<span class="number">0</span>] * primes[<span class="number">1</span>] * primes[<span class="number">2</span>] * primes[<span class="number">3</span>] == n</span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 2</span></span><br><span class="line">m1 = long_to_bytes(primes[<span class="number">0</span>] + primes[<span class="number">3</span>])</span><br><span class="line">m2 = long_to_bytes(primes[<span class="number">1</span>] + primes[<span class="number">2</span>])</span><br><span class="line">h1 = <span class="built_in">int</span>.from_bytes(sha256(m1).digest(), <span class="string">&quot;big&quot;</span>)</span><br><span class="line">h2 = <span class="built_in">int</span>.from_bytes(sha256(m2).digest(), <span class="string">&quot;big&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 3</span></span><br><span class="line"><span class="keyword">assert</span> r1 == r2</span><br><span class="line">kk = (h1 - h2) * inverse(s1 - s2, q) % q</span><br><span class="line">x = (s1 * kk - h1) * inverse(r1, q) % q</span><br><span class="line"></span><br><span class="line"><span class="keyword">assert</span> (h1 + x * r1) * inverse(kk, q) % q == s1</span><br><span class="line"><span class="keyword">assert</span> (h2 + x * r2) * inverse(kk, q) % q == s2</span><br><span class="line"><span class="built_in">print</span>(long_to_bytes(x).decode())</span><br></pre></td></tr></table></figure>
+
+<p>跑出来是这样：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">[+] n 分解为 4 个素数:</span><br><span class="line">    87835491118288540715995802690214012778910595141140880257454164067662889225787 (256 bit)</span><br><span class="line">    92128261871628241975522014503893089775204276818952562864868068434189077323911 (256 bit)</span><br><span class="line">    112949642503320513342506215562619543574731838853984060837858943255064878544009 (256 bit)</span><br><span class="line">    114034877389817517986186253205403596431234414440955842208884285396147740113161 (256 bit)</span><br><span class="line">[+] m1 = 01be4e945d1e376d8a35a349b96c8fe01315ac7fe11378475057739055273c8744</span><br><span class="line">[+] m2 = 01c565fb02c6c695b5f1b6d6fd9c09a0a7705bcc533d130c27f59c287a6c769510</span><br><span class="line">[+] 两条签名均验证通过</span><br><span class="line">[FLAG] flag&#123;ea16de7-1981-11ed-b58f&#125;</span><br></pre></td></tr></table></figure>
+
+<p>最后那两行 <code>assert</code> 是我给自己加的保险：<strong>用恢复出来的 <code>(k, x)</code> 重新算一遍两条签名，和题面给的值比</strong>。只有一模一样才算解对，不然很可能只是碰上了一个凑巧的数。</p>
+<h2 id="这题让我记住的两件事"><a href="#这题让我记住的两件事" class="headerlink" title="这题让我记住的两件事"></a>这题让我记住的两件事</h2><p><strong>第一，公式是特例，原理才是通法。</strong> 四素数一摆出来，<code>p+q = n−φ+1</code> 立刻失效，但「λ 的倍数 → 找非平凡平方根」这条路对所有素数个数都成立。</p>
+<p><strong>第二，密码题里最贵的错误通常只有两三行。</strong> 这题的四素数、2048 位 DSA 参数看着都很唬人，实际致命点只是 <code>k</code> 少生成了一次。真实协议里这类问题的名字叫 nonce reuse，ECDSA&#x2F;DSA 上出过不少实际事故。</p>
+<p>至于 flag 本身——<code>flag{ea16de7-1981-11ed-b58f}</code>——私钥就是它的那一刻，这题就已经结束了。</p>
+</article><div class="post-copyright"><div class="copyright-cc-box"><i class="anzhiyufont anzhiyu-icon-copyright"></i></div><div class="post-copyright__author_box"><a class="post-copyright__author_img" href="/" title="头像"><img class="post-copyright__author_img_back" src="/images/avatar.png" title="头像" alt="头像"><img class="post-copyright__author_img_front" src="/images/avatar.png" title="头像" alt="头像"></a><div class="post-copyright__author_name">vspera</div><div class="post-copyright__author_desc"></div></div><div class="post-copyright__post__info"><a class="post-copyright__original" title="该文章为原创文章，注意版权协议" href="https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/">原创</a><a class="post-copyright-title"><span onclick="rm.copyPageUrl('https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/')">给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解</span></a></div><div class="post-tools" id="post-tools"><div class="post-tools-left"><div class="rewardLeftButton"></div><div class="shareRight"><div class="share-link mobile"><div class="share-qrcode"><div class="share-button" title="使用手机访问这篇文章"><i class="anzhiyufont anzhiyu-icon-qrcode"></i></div><div class="share-main"><div class="share-main-all"><div id="qrcode" title="https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/"></div><div class="reward-dec">使用手机访问这篇文章</div></div></div></div></div><div class="share-link weibo"><a class="share-button" target="_blank" href="https://service.weibo.com/share/share.php?title=给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解&amp;url=https://myname-vespera.github.io/2026/12/08/known-phi-greatwall-2022-crypto/&amp;pic=/images/cover.svg" rel="external nofollow noreferrer noopener"><i class="anzhiyufont anzhiyu-icon-weibo"></i></a></div><script>function copyCurrentPageUrl() {
+  var currentPageUrl = window.location.href;
+  var input = document.createElement("input");
+  input.setAttribute("value", currentPageUrl);
+  document.body.appendChild(input);
+  input.select();
+  input.setSelectionRange(0, 99999);
+  document.execCommand("copy");
+  document.body.removeChild(input);
+}</script><div class="share-link copyurl"><div class="share-button" id="post-share-url" title="复制链接" onclick="copyCurrentPageUrl()"><i class="anzhiyufont anzhiyu-icon-link"></i></div></div></div></div></div><div class="post-copyright__notice"><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://myname-Vespera.github.io" target="_blank">Vespera</a>！</span></div></div><div class="post-tools-right"><div class="tag_share"><div class="post-meta__box"><div class="post-meta__box__tag-list"><a class="post-meta__box__tags" href="/tags/CTF/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>CTF<span class="tagsPageCount">2</span></a><a class="post-meta__box__tags" href="/tags/Crypto/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>Crypto<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/RSA/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>RSA<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/DSA/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>DSA<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E6%95%B0%E8%AE%BA/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>数论<span class="tagsPageCount">1</span></a></div></div></div><div class="post_share"><div class="social-share" data-image="/images/cover.svg" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.cbd.int/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"/><script src="https://cdn.cbd.int/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer="defer"></script></div></div><nav class="pagination-post" id="pagination"><div class="prev-post pull-full"><a href="/2026/11/04/suctf-2025-su-checkin/"><img class="prev-cover" src="/images/cover.svg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="pagination-info"><div class="label">上一篇</div><div class="prev_info">入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="anzhiyufont anzhiyu-icon-thumbs-up fa-fw" style="font-size: 1.5rem; margin-right: 4px"></i><span>喜欢这篇文章的人也看了</span></div><div class="relatedPosts-list"><div><a href="/2026/11/04/suctf-2025-su-checkin/" title="入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）"><img class="cover" src="/images/cover.svg" alt="cover"><div class="content is-center"><div class="date"><i class="anzhiyufont anzhiyu-icon-calendar-days fa-fw"></i> 2026-11-04</div><div class="title">入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="card-content"><div class="author-info-avatar"><img class="avatar-img" src="/images/avatar.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__description"><div style="line-height:1.7;text-align:justify;">在夜色里写字，把清冷的光留在这里。愿每一次翻阅，都像抬头看见星星。</div></div><div class="author-info__bottom-group"><a class="author-info__bottom-group-left" href="/"><h1 class="author-info__name">vspera</h1><div class="author-info__desc"></div></a><div class="card-info-social-icons is-center"><a class="social-icon faa-parent animated-hover" href="https://github.com/myname-Vespera" target="_blank" title="Github"><i class="anzhiyufont anzhiyu-icon-github"></i></a></div></div></div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-bars"></i><span>文章目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%88%E7%9C%8B%E5%AE%83%E5%88%B0%E5%BA%95%E7%BB%99%E4%BA%86%E4%BB%80%E4%B9%88"><span class="toc-number">1.</span> <span class="toc-text">先看它到底给了什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E7%BB%99%E4%BA%86-%CF%86-%E5%B0%B1%E7%AD%89%E4%BA%8E%E7%BB%99%E4%BA%86%E9%92%A5%E5%8C%99"><span class="toc-number">2.</span> <span class="toc-text">为什么给了 φ 就等于给了钥匙</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%82%A3%E4%B8%A4%E4%B8%AA%E8%A2%AB%E6%B3%A8%E9%87%8A%E6%8E%89%E7%9A%84-m-%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">3.</span> <span class="toc-text">那两个被注释掉的 m 是什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%9C%9F%E6%AD%A3%E8%87%B4%E5%91%BD%E7%9A%84%E6%98%AF-k"><span class="toc-number">4.</span> <span class="toc-text">真正致命的是 k</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%AE%8C%E6%95%B4%E8%84%9A%E6%9C%AC"><span class="toc-number">5.</span> <span class="toc-text">完整脚本</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%99%E9%A2%98%E8%AE%A9%E6%88%91%E8%AE%B0%E4%BD%8F%E7%9A%84%E4%B8%A4%E4%BB%B6%E4%BA%8B"><span class="toc-number">6.</span> <span class="toc-text">这题让我记住的两件事</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-history"></i><span>最近发布</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/known-phi-greatwall-2022-crypto/" title="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解"><img src="/images/cover.svg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解"/></a><div class="content"><a class="title" href="/2026/12/08/known-phi-greatwall-2022-crypto/" title="给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解">给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解</a><time datetime="2026-12-08T07:20:00.000Z" title="发表于 2026-12-08 15:20:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/04/suctf-2025-su-checkin/" title="入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）"><img src="/images/cover.svg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）"/></a><div class="content"><a class="title" href="/2026/11/04/suctf-2025-su-checkin/" title="入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）">入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）</a><time datetime="2026-11-04T04:30:00.000Z" title="发表于 2026-11-04 12:30:00">2026-11-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/10/23/vespera/" title="vespera"><img src="/images/cover.svg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="vespera"/></a><div class="content"><a class="title" href="/2026/10/23/vespera/" title="vespera">vespera</a><time datetime="2026-10-23T02:56:44.000Z" title="发表于 2026-10-23 10:56:44">2026-10-23</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/10/22/hello-world/" title="Hello World"><img src="/images/cover.svg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="Hello World"/></a><div class="content"><a class="title" href="/2026/10/22/hello-world/" title="Hello World">Hello World</a><time datetime="2026-10-22T12:45:26.768Z" title="发表于 2026-10-22 20:45:26">2026-10-22</time></div></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"></div><div id="footer-bar"><div class="footer-bar-links"><div class="footer-bar-left"><div id="footer-bar-tips"><div class="copyright">&copy;2026 By <a class="footer-bar-link" href="/" title="vspera" target="_blank">vspera</a></div></div><div id="footer-type-tips"></div></div><div class="footer-bar-right"><a class="footer-bar-link" target="_blank" rel="noopener" href="https://github.com/anzhiyu-c/hexo-theme-anzhiyu" title="主题">主题</a></div></div></div></footer></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="sidebar-site-data site-data is-center"><a href="/archives/" title="archive"><div class="headline">文章</div><div class="length-num">4</div></a><a href="/tags/" title="tag"><div class="headline">标签</div><div class="length-num">9</div></a><a href="/categories/" title="category"><div class="headline">分类</div><div class="length-num">1</div></a></div><span class="sidebar-menu-item-title">功能</span><div class="sidebar-menu-item"><a class="darkmode_switchbutton menu-child" href="javascript:void(0);" title="显示模式"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i><span>显示模式</span></a></div><div class="back-menu-list-groups"><div class="back-menu-list-group"><div class="back-menu-list-title">网页</div><div class="back-menu-list"><a class="back-menu-item" target="_blank" rel="noopener" href="https://hexo.anheyu.com/" title="博客"><img class="back-menu-item-icon" src="/img/favicon.ico" alt="博客"/><span class="back-menu-item-text">博客</span></a></div></div><div class="back-menu-list-group"><div class="back-menu-list-title">项目</div><div class="back-menu-list"><a class="back-menu-item" target="_blank" rel="noopener" href="https://image.anheyu.com/" title="安知鱼图床"><img class="back-menu-item-icon" src="https://image.anheyu.com/favicon.ico" alt="安知鱼图床"/><span class="back-menu-item-text">安知鱼图床</span></a></div></div></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 文章</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/archives/"><i class="anzhiyufont anzhiyu-icon-box-archive faa-tada" style="font-size: 0.9em;"></i><span> 归档</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/categories/"><i class="anzhiyufont anzhiyu-icon-shapes faa-tada" style="font-size: 0.9em;"></i><span> 分类</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags faa-tada" style="font-size: 0.9em;"></i><span> 标签</span></a></li></ul></div></div><span class="sidebar-menu-item-title">标签</span><div class="card-tags"><div class="item-headline"></div><div class="card-tag-cloud"><a href="/tags/CTF/" style="font-size: 0.88rem;">CTF<sup>2</sup></a><a href="/tags/Crypto/" style="font-size: 0.88rem;">Crypto<sup>1</sup></a><a href="/tags/DSA/" style="font-size: 0.88rem;">DSA<sup>1</sup></a><a href="/tags/Jasypt/" style="font-size: 0.88rem;">Jasypt<sup>1</sup></a><a href="/tags/Misc/" style="font-size: 0.88rem;">Misc<sup>1</sup></a><a href="/tags/RSA/" style="font-size: 0.88rem;">RSA<sup>1</sup></a><a href="/tags/Wireshark/" style="font-size: 0.88rem;">Wireshark<sup>1</sup></a><a href="/tags/%E6%95%B0%E8%AE%BA/" style="font-size: 0.88rem;">数论<sup>1</sup></a><a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 0.88rem;">流量分析<sup>1</sup></a></div></div><hr/></div></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="anzhiyufont anzhiyu-icon-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="anzhiyufont anzhiyu-icon-arrows-left-right"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="anzhiyufont anzhiyu-icon-gear"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="anzhiyufont anzhiyu-icon-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i></button></div></div><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="anzhiyufont anzhiyu-icon-xmark"></i></button></nav><div class="is-center" id="loading-database"><i class="anzhiyufont anzhiyu-icon-spinner anzhiyu-pulse-icon"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div></div></div><div id="search-mask"></div></div><div id="rightMenu"><div class="rightMenu-group rightMenu-small"><div class="rightMenu-item" id="menu-backward"><i class="anzhiyufont anzhiyu-icon-arrow-left"></i></div><div class="rightMenu-item" id="menu-forward"><i class="anzhiyufont anzhiyu-icon-arrow-right"></i></div><div class="rightMenu-item" id="menu-refresh"><i class="anzhiyufont anzhiyu-icon-arrow-rotate-right" style="font-size: 1rem;"></i></div><div class="rightMenu-item" id="menu-top"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i></div></div><div class="rightMenu-group rightMenu-line rightMenuPlugin"><div class="rightMenu-item" id="menu-copytext"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制选中文本</span></div><div class="rightMenu-item" id="menu-pastetext"><i class="anzhiyufont anzhiyu-icon-paste"></i><span>粘贴文本</span></div><a class="rightMenu-item" id="menu-commenttext"><i class="anzhiyufont anzhiyu-icon-comment-medical"></i><span>引用到评论</span></a><div class="rightMenu-item" id="menu-newwindow"><i class="anzhiyufont anzhiyu-icon-window-restore"></i><span>新窗口打开</span></div><div class="rightMenu-item" id="menu-copylink"><i class="anzhiyufont anzhiyu-icon-link"></i><span>复制链接地址</span></div><div class="rightMenu-item" id="menu-copyimg"><i class="anzhiyufont anzhiyu-icon-images"></i><span>复制此图片</span></div><div class="rightMenu-item" id="menu-downloadimg"><i class="anzhiyufont anzhiyu-icon-download"></i><span>下载此图片</span></div><div class="rightMenu-item" id="menu-newwindowimg"><i class="anzhiyufont anzhiyu-icon-window-restore"></i><span>新窗口打开图片</span></div><div class="rightMenu-item" id="menu-search"><i class="anzhiyufont anzhiyu-icon-magnifying-glass"></i><span>站内搜索</span></div><div class="rightMenu-item" id="menu-searchBaidu"><i class="anzhiyufont anzhiyu-icon-magnifying-glass"></i><span>百度搜索</span></div><div class="rightMenu-item" id="menu-music-toggle"><i class="anzhiyufont anzhiyu-icon-play"></i><span>播放音乐</span></div><div class="rightMenu-item" id="menu-music-back"><i class="anzhiyufont anzhiyu-icon-backward"></i><span>切换到上一首</span></div><div class="rightMenu-item" id="menu-music-forward"><i class="anzhiyufont anzhiyu-icon-forward"></i><span>切换到下一首</span></div><div class="rightMenu-item" id="menu-music-playlist" onclick="window.open(&quot;https://y.qq.com/n/ryqq/playlist/8802438608&quot;, &quot;_blank&quot;);" style="display: none;"><i class="anzhiyufont anzhiyu-icon-radio"></i><span>查看所有歌曲</span></div><div class="rightMenu-item" id="menu-music-copyMusicName"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制歌名</span></div></div><div class="rightMenu-group rightMenu-line rightMenuOther"><a class="rightMenu-item menu-link" id="menu-randomPost"><i class="anzhiyufont anzhiyu-icon-shuffle"></i><span>随便逛逛</span></a><a class="rightMenu-item menu-link" href="/categories/"><i class="anzhiyufont anzhiyu-icon-cube"></i><span>博客分类</span></a><a class="rightMenu-item menu-link" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags"></i><span>文章标签</span></a></div><div class="rightMenu-group rightMenu-line rightMenuOther"><a class="rightMenu-item" id="menu-copy" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制地址</span></a><a class="rightMenu-item" id="menu-commentBarrage" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-message"></i><span class="menu-commentBarrage-text">关闭热评</span></a><a class="rightMenu-item" id="menu-darkmode" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i><span class="menu-darkmode-text">深色模式</span></a><a class="rightMenu-item" id="menu-translate" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-language"></i><span>轉為繁體</span></a></div></div><div id="rightmenu-mask"></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.cbd.int/@fancyapps/ui@6.1.6/dist/fancybox/fancybox.umd.js"></script><script src="https://cdn.cbd.int/instant.page@5.2.0/instantpage.js" type="module"></script><canvas id="universe"></canvas><script async src="https://npm.elemecdn.com/anzhiyu-theme-static@1.0.0/dark/dark.js"></script><script>// 消除控制台打印
+var HoldLog = console.log;
+console.log = function () {};
+let now1 = new Date();
+queueMicrotask(() => {
+  const Log = function () {
+    HoldLog.apply(console, arguments);
+  }; //在恢复前输出日志
+  const grt = new Date("04/01/2021 00:00:00"); //此处修改你的建站时间或者网站上线时间
+  now1.setTime(now1.getTime() + 250);
+  const days = (now1 - grt) / 1000 / 60 / 60 / 24;
+  const dnum = Math.floor(days);
+  const ascll = [
+    `欢迎使用安知鱼!`,
+    `生活明朗, 万物可爱`,
+    `
+        
+       █████╗ ███╗   ██╗███████╗██╗  ██╗██╗██╗   ██╗██╗   ██╗
+      ██╔══██╗████╗  ██║╚══███╔╝██║  ██║██║╚██╗ ██╔╝██║   ██║
+      ███████║██╔██╗ ██║  ███╔╝ ███████║██║ ╚████╔╝ ██║   ██║
+      ██╔══██║██║╚██╗██║ ███╔╝  ██╔══██║██║  ╚██╔╝  ██║   ██║
+      ██║  ██║██║ ╚████║███████╗██║  ██║██║   ██║   ╚██████╔╝
+      ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝╚═╝   ╚═╝    ╚═════╝
+        
+        `,
+    "已上线",
+    dnum,
+    "天",
+    "©2026 By 安知鱼 V1.7.1",
+  ];
+  const ascll2 = [`NCC2-036`, `调用前置摄像头拍照成功，识别为【小笨蛋】.`, `Photo captured: `, `🤪`];
+
+  setTimeout(
+    Log.bind(
+      console,
+      `\n%c${ascll[0]} %c ${ascll[1]} %c ${ascll[2]} %c${ascll[3]}%c ${ascll[4]}%c ${ascll[5]}\n\n%c ${ascll[6]}\n`,
+      "color:#425AEF",
+      "",
+      "color:#425AEF",
+      "color:#425AEF",
+      "",
+      "color:#425AEF",
+      ""
+    )
+  );
+  setTimeout(
+    Log.bind(
+      console,
+      `%c ${ascll2[0]} %c ${ascll2[1]} %c \n${ascll2[2]} %c\n${ascll2[3]}\n`,
+      "color:white; background-color:#4fd953",
+      "",
+      "",
+      'background:url("https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/tinggge.gif") no-repeat;font-size:450%'
+    )
+  );
+
+  setTimeout(Log.bind(console, "%c WELCOME %c 你好，小笨蛋.", "color:white; background-color:#4f90d9", ""));
+
+  setTimeout(
+    console.warn.bind(
+      console,
+      "%c ⚡ Powered by 安知鱼 %c 你正在访问 vspera 的博客.",
+      "color:white; background-color:#f0ad4e",
+      ""
+    )
+  );
+
+  setTimeout(Log.bind(console, "%c W23-12 %c 你已打开控制台.", "color:white; background-color:#4f90d9", ""));
+
+  setTimeout(
+    console.warn.bind(console, "%c S013-782 %c 你现在正处于监控中.", "color:white; background-color:#d9534f", "")
+  );
+});</script><script async src="/anzhiyu/random.js"></script><script src="/js/search/local-search.js"></script><div class="js-pjax"><input type="hidden" name="page-type" id="page-type" value="post"></div><script>var visitorMail = "";
+</script><script async data-pjax src="https://cdn.cbd.int/anzhiyu-theme-static@1.0.0/waterfall/waterfall.js"></script><script src="https://cdn.cbd.int/qrcodejs@1.0.0/qrcode.min.js"></script><link rel="stylesheet" href="https://cdn.cbd.int/anzhiyu-theme-static@1.1.9/icon/ali_iconfont_css.css"><script src="/js/nao.js" defer></script><script src="https://cdn.cbd.int/pjax@0.2.8/pjax.min.js"></script><script>let pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+var pjax = new Pjax({
+  elements: 'a:not([target="_blank"])',
+  selectors: pjaxSelectors,
+  cacheBust: false,
+  analytics: false,
+  scrollRestoration: false
+})
+
+document.addEventListener('pjax:send', function () {
+  // removeEventListener scroll 
+  anzhiyu.removeGlobalFnEvent('pjax')
+  anzhiyu.removeGlobalFnEvent('themeChange')
+
+  document.getElementById('rightside').classList.remove('rightside-show')
+  
+  if (window.aplayers) {
+    for (let i = 0; i < window.aplayers.length; i++) {
+      if (!window.aplayers[i].options.fixed) {
+        window.aplayers[i].destroy()
+      }
+    }
+  }
+
+  typeof typed === 'object' && typed.destroy()
+
+  //reset readmode
+  const $bodyClassList = document.body.classList
+  $bodyClassList.contains('read-mode') && $bodyClassList.remove('read-mode')
+})
+
+document.addEventListener('pjax:complete', function () {
+  window.refreshFn()
+
+  document.querySelectorAll('script[data-pjax]').forEach(item => {
+    const newScript = document.createElement('script')
+    const content = item.text || item.textContent || item.innerHTML || ""
+    Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+    newScript.appendChild(document.createTextNode(content))
+    item.parentNode.replaceChild(newScript, item)
+  })
+
+  GLOBAL_CONFIG.islazyload && window.lazyLoadInstance.update()
+
+  typeof panguInit === 'function' && panguInit()
+
+  // google analytics
+  typeof gtag === 'function' && gtag('config', '', {'page_path': window.location.pathname});
+
+  // baidu analytics
+  typeof _hmt === 'object' && _hmt.push(['_trackPageview',window.location.pathname]);
+
+  typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+
+  // prismjs
+  typeof Prism === 'object' && Prism.highlightAll()
+})
+
+document.addEventListener('pjax:error', e => {
+  if (e.request.status === 404) {
+    pjax.loadUrl('/404.html')
+  }
+})</script><script charset="UTF-8" src="https://cdn.cbd.int/anzhiyu-theme-static@1.1.5/accesskey/accesskey.js"></script></div><div id="popup-window"><div class="popup-window-title">通知</div><div class="popup-window-divider"></div><div class="popup-window-content"><div class="popup-tip">你好呀</div><div class="popup-link"><i class="anzhiyufont anzhiyu-icon-arrow-circle-right"></i></div></div></div></body></html>

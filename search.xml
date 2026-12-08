@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<search>
+  <entry>
+    <title>Hello World</title>
+    <url>/2026/10/22/hello-world/</url>
+    <content><![CDATA[<p>Welcome to <a href="https://hexo.io/">Hexo</a>! This is your very first post. Check <a href="https://hexo.io/docs/">documentation</a> for more info. If you get any problems when using Hexo, you can find the answer in <a href="https://hexo.io/docs/troubleshooting.html">troubleshooting</a> or you can ask me on <a href="https://github.com/hexojs/hexo/issues">GitHub</a>.</p>
+<h2 id="Quick-Start"><a href="#Quick-Start" class="headerlink" title="Quick Start"></a>Quick Start</h2><h3 id="Create-a-new-post"><a href="#Create-a-new-post" class="headerlink" title="Create a new post"></a>Create a new post</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ hexo new <span class="string">&quot;My New Post&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>More info: <a href="https://hexo.io/docs/writing.html">Writing</a></p>
+<h3 id="Run-server"><a href="#Run-server" class="headerlink" title="Run server"></a>Run server</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ hexo server</span><br></pre></td></tr></table></figure>
+
+<p>More info: <a href="https://hexo.io/docs/server.html">Server</a></p>
+<h3 id="Generate-static-files"><a href="#Generate-static-files" class="headerlink" title="Generate static files"></a>Generate static files</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ hexo generate</span><br></pre></td></tr></table></figure>
+
+<p>More info: <a href="https://hexo.io/docs/generating.html">Generating</a></p>
+<h3 id="Deploy-to-remote-sites"><a href="#Deploy-to-remote-sites" class="headerlink" title="Deploy to remote sites"></a>Deploy to remote sites</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ hexo deploy</span><br></pre></td></tr></table></figure>
+
+<p>More info: <a href="https://hexo.io/docs/one-command-deployment.html">Deployment</a></p>
+]]></content>
+  </entry>
+  <entry>
+    <title>入门 CTF 的一道题，学会鲨鱼使用和简单爆破，SUCTF 2025 · SU_Checkin 题解（思考过程版）</title>
+    <url>/2026/11/04/suctf-2025-su-checkin/</url>
+    <content><![CDATA[<blockquote>
+<p><strong>签到题 · Misc &#x2F; 流量取证 · 按解题时的真实疑问顺序复盘</strong></p>
+<p>题目入口：附件 <code>SU_Checkin.zip</code> →（XZ 压缩）→ <code>SU_Checkin.pcapng</code>（10.8 MB 抓包）</p>
+<p>最终 flag：<code>SUCTF{338dbe11-e9f6-4e46-b1e5-eca84fb6af3f}</code></p>
+<p>解题链：解包 → 筛会话 → 追 stream 50 → LFI 三件套 → 补密码爆破 → Jasypt 解密</p>
+</blockquote>
+<p>这是一道签到题，但它把”流量题该有的流程”完整走了一遍：<strong>先修容器，再找入口，然后读文件，最后破解</strong>。写完这篇，我大概知道了下次拿到 pcap 该先做什么。</p>
+<p>下面完全按我当时的懵圈顺序写。</p>
+<h2 id="疑问-①：为什么-Wireshark-直接打不开？"><a href="#疑问-①：为什么-Wireshark-直接打不开？" class="headerlink" title="疑问 ①：为什么 Wireshark 直接打不开？"></a>疑问 ①：为什么 Wireshark 直接打不开？</h2><h3 id="第一反应"><a href="#第一反应" class="headerlink" title="第一反应"></a>第一反应</h3><p>拿到附件双击，资源管理器报”压缩文件夹无效&#x2F;为空”，连 <code>pcapng</code> 都拖不出来。</p>
+<p>第一反应是附件坏了，差点去重新下载。</p>
+<h3 id="解"><a href="#解" class="headerlink" title="解"></a>解</h3><p>其实是 <strong>zip 套 pcapng</strong>，但 zip 里的条目用了压缩方法 <strong>95（XZ）</strong>。Windows 资源管理器不支持，Python 的 <code>zipfile.read()</code> 也一样，直接抛 <code>NotImplementedError</code>。</p>
+<p>对策是别用库的高层接口，手动把压缩流抠出来交给 <code>lzma</code>：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> zipfile, lzma, struct</span><br><span class="line"></span><br><span class="line">data = <span class="built_in">open</span>(<span class="string">&#x27;SU_Checkin.zip&#x27;</span>, <span class="string">&#x27;rb&#x27;</span>).read()</span><br><span class="line">zf   = zipfile.ZipFile(<span class="string">&#x27;SU_Checkin.zip&#x27;</span>)</span><br><span class="line">info = zf.infolist()[<span class="number">0</span>]          <span class="comment"># SU_Checkin.pcapng, compress_type == 95</span></span><br><span class="line"></span><br><span class="line">idx  = data.find(<span class="string">b&#x27;PK\x03\x04&#x27;</span>)</span><br><span class="line">nlen = struct.unpack(<span class="string">&#x27;&lt;H&#x27;</span>, data[idx+<span class="number">26</span>:idx+<span class="number">28</span>])[<span class="number">0</span>]   <span class="comment"># 文件名长度</span></span><br><span class="line">elen = struct.unpack(<span class="string">&#x27;&lt;H&#x27;</span>, data[idx+<span class="number">28</span>:idx+<span class="number">30</span>])[<span class="number">0</span>]   <span class="comment"># 扩展字段长度</span></span><br><span class="line"></span><br><span class="line">head = idx + <span class="number">30</span> + nlen + elen</span><br><span class="line">comp = data[head : head + info.compress_size]</span><br><span class="line"></span><br><span class="line">out = lzma.decompress(comp, <span class="built_in">format</span>=lzma.FORMAT_XZ)</span><br><span class="line"><span class="built_in">open</span>(<span class="string">&#x27;SU_Checkin.pcapng&#x27;</span>, <span class="string">&#x27;wb&#x27;</span>).write(out)           <span class="comment"># 10.8 MB</span></span><br></pre></td></tr></table></figure>
+
+<p>解出来先验一下是不是正经抓包：魔数 <code>0a0d0d0a</code>、字节序 <code>1A2B3C4D</code>、版本 1.0 —— 标准 pcapng，鲨鱼直接打开没问题。</p>
+<blockquote>
+<p><strong>收获</strong>：附件的”容器”本身就是第一道坎。CTF 里凡是”文件打不开”，先怀疑容器，别怀疑人生。</p>
+</blockquote>
+<h2 id="疑问-②：一屏扫描流量，143-个会话哪条才是正主？"><a href="#疑问-②：一屏扫描流量，143-个会话哪条才是正主？" class="headerlink" title="疑问 ②：一屏扫描流量，143 个会话哪条才是正主？"></a>疑问 ②：一屏扫描流量，143 个会话哪条才是正主？</h2><h3 id="第一反应-1"><a href="#第一反应-1" class="headerlink" title="第一反应"></a>第一反应</h3><p>打开之后是一屏密密麻麻的 HTTP，重组出 <strong>143 个会话</strong>，路径全是 <code>/.htaccess</code>、<code>/php.zip</code> 这种 404 —— 看起来每条都长得一样，攻击藏在哪里？</p>
+<h3 id="解：按信号强度逐层筛"><a href="#解：按信号强度逐层筛" class="headerlink" title="解：按信号强度逐层筛"></a>解：按信号强度逐层筛</h3><p>先做全量统计，看状态码分布就够定调了：</p>
+<table>
+<thead>
+<tr>
+<th>状态码</th>
+<th>数量</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>404</td>
+<td>10931</td>
+<td>dirsearch 扫描噪音（Spring Boot 统一错误模板）</td>
+</tr>
+<tr>
+<td>200</td>
+<td>8</td>
+<td>7 个 <code>/download</code> 文件读取 + 1 个 <code>/index.html</code></td>
+</tr>
+<tr>
+<td>400</td>
+<td>8</td>
+<td>畸形请求</td>
+</tr>
+<tr>
+<td>500</td>
+<td>2</td>
+<td>报错</td>
+</tr>
+<tr>
+<td>302</td>
+<td>1</td>
+<td>跳转</td>
+</tr>
+</tbody></table>
+<p>一条过滤器把 10931 条噪音砍到 8 条：<code>http.response.code == 200</code>。</p>
+<p>再叠加本题专属签名 —— 下载接口必带 <code>Content-Disposition: attachment</code>，把过滤条件接上去：</p>
+<p><code>http.response.code == 200 &amp;&amp; http contains &quot;attachment&quot;</code></p>
+<p>收敛到 7 个。就算不看状态码，下面四个独立信号也都指向同一处：</p>
+<ul>
+<li><strong>UA 指纹</strong>：10943 个请求是 <code>Chrome/87.0.4280.88</code> + <code>Accept-Language: *</code>（python-requests 伪装）；只有 7 个是 <code>Chrome/131.0.0.0</code> 的真浏览器头（<code>zh-CN</code>、<code>Upgrade-Insecure-Requests</code>）</li>
+<li><strong>节奏</strong>：扫描 42 秒打了约 10900 发（约 4ms 一个，机器节奏）；攻击 7 发，每发间隔 5~6 秒（人的节奏）</li>
+<li><strong>连接复用</strong>：100 个流每个塞满 100 个请求的 pipeline；攻击流只有 7 个</li>
+<li><strong>路径语义</strong>：唯一带参数的请求，值里是 <code>../../</code> 穿越 —— 字典里不会有这种条目</li>
+</ul>
+<p>四个信号叠在一起，<code>tcp.stream eq 50</code> 就是唯一解。</p>
+<blockquote>
+<p><strong>收获</strong>：单信号可能巧合，多信号同源才可信。找”人的痕迹”比找”奇怪的包”更快。</p>
+</blockquote>
+<h2 id="疑问-③：七个-200，读到的都是什么？"><a href="#疑问-③：七个-200，读到的都是什么？" class="headerlink" title="疑问 ③：七个 200，读到的都是什么？"></a>疑问 ③：七个 200，读到的都是什么？</h2><p>追 stream 50，七个响应的文件名直接写明了攻击者在干什么：</p>
+<table>
+<thead>
+<tr>
+<th>路径（filename 参数）</th>
+<th>读到什么</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/root/flag.txt</code></td>
+<td><code>nonono</code></td>
+<td>直接读 flag，被拒</td>
+</tr>
+<tr>
+<td><code>/proc/self/cmdline</code></td>
+<td>启动参数里的密码，19 位，末尾被截断</td>
+<td>关键线索</td>
+</tr>
+<tr>
+<td><code>/root/start.sh</code></td>
+<td>空</td>
+<td>看启动脚本，没东西</td>
+</tr>
+<tr>
+<td><code>BOOT-INF/classes/hint</code></td>
+<td><code>algorithm=PBEWithMD5AndDES</code></td>
+<td>加密算法</td>
+</tr>
+<tr>
+<td><code>BOOT-INF/classes/application.properties</code></td>
+<td>一行 base64 密文</td>
+<td>待解密的内容</td>
+</tr>
+<tr>
+<td><code>/etc/passwd</code></td>
+<td>用户列表</td>
+<td>摸清环境</td>
+</tr>
+<tr>
+<td><code>/etc/shadow</code></td>
+<td><code>root:$6$MI.uuGSS…</code></td>
+<td>想爆 root，未果</td>
+</tr>
+</tbody></table>
+<p><code>/proc/self/cmdline</code> 在鲨鱼里长这样 —— 十六进制和右侧 ASCII 列对着看，密码就明晃晃地躺在那儿：</p>
+<p><img src="/images/suctf-checkin/wireshark-hex.webp" alt="Wireshark 中 stream 50 的 cmdline 响应"></p>
+<p><code>\x00</code> 是 argv 分隔符，所以看到的是 <code>java\x00-jar\x00suctf-0.0.1-SNAPSHOT.jar\x00--password=SePassWordLen23SUCT...</code> 这样的连串。</p>
+<p><code>application.properties</code> 里的那条 <code>OUTPUT</code> 就是最终要解的东西：</p>
+<figure class="highlight ini"><table><tr><td class="code"><pre><span class="line"><span class="attr">spring.application.name</span>=suctf</span><br><span class="line"><span class="attr">server.port</span> = <span class="number">8888</span></span><br><span class="line"><span class="attr">OUTPUT</span>=ElV+bGCnJYHVR8m23GLhprTGY0gHi/tNXBkGBtQusB/zs0uIHHoXMJoYd6oSOoKuFWmAHYrxkbg=</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p><strong>收获</strong>：LFI 打 Spring Boot 有一套固定清单 —— <code>cmdline</code> 拿启动参数、<code>application.properties</code> 拿配置、<code>BOOT-INF/classes</code> 拿编译后的资源。这三个文件基本能拼出全部秘密。</p>
+</blockquote>
+<h2 id="疑问-④：密码少-4-位，怎么补？"><a href="#疑问-④：密码少-4-位，怎么补？" class="headerlink" title="疑问 ④：密码少 4 位，怎么补？"></a>疑问 ④：密码少 4 位，怎么补？</h2><h3 id="第一反应-2"><a href="#第一反应-2" class="headerlink" title="第一反应"></a>第一反应</h3><p><code>--password=SePassWordLen23SUCT</code> 在 <code>\x00</code> 之前就断在这里了 —— 是 <code>/proc/self/cmdline</code> 有长度上限（内核 <code>ARG_MAX</code> 附近截断），还是密码本来就这么长？</p>
+<p>试着拿它去解密，失败。说明<strong>确实被截断了</strong>。</p>
+<h3 id="解：Jasypt-的加密结构"><a href="#解：Jasypt-的加密结构" class="headerlink" title="解：Jasypt 的加密结构"></a>解：Jasypt 的加密结构</h3><p><code>hint</code> 说算法是 <code>PBEWithMD5AndDES</code>，这是 Java 里 Jasypt 的默认算法。密文 <code>OUTPUT</code> base64 解开是 <strong>56 字节</strong>：</p>
+<ul>
+<li>前 8 字节：随机盐 <code>12557e6c60a72581</code></li>
+<li>后 48 字节：DES-CBC 密文</li>
+</ul>
+<p>密钥的推导过程是 PBKDF1-MD5：<strong>1000 次迭代</strong>，得到 16 字节，前 8 字节当 DES key，后 8 字节当 IV。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">jasypt_decrypt</span>(<span class="params">pwd: <span class="built_in">bytes</span></span>) -&gt; <span class="built_in">str</span> | <span class="literal">None</span>:</span><br><span class="line">    d = hashlib.md5(pwd + salt).digest()</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(<span class="number">999</span>):</span><br><span class="line">        d = hashlib.md5(d).digest()</span><br><span class="line">    pt = DES.new(d[:<span class="number">8</span>], DES.MODE_CBC, d[<span class="number">8</span>:<span class="number">16</span>]).decrypt(ct)</span><br><span class="line">    n = pt[-<span class="number">1</span>]</span><br><span class="line">    <span class="keyword">if</span> <span class="number">1</span> &lt;= n &lt;= <span class="number">8</span> <span class="keyword">and</span> pt.endswith(<span class="built_in">bytes</span>([n]) * n):   <span class="comment"># PKCS5 合法</span></span><br><span class="line">        <span class="keyword">try</span>:</span><br><span class="line">            <span class="keyword">return</span> pt[:-n].decode(<span class="string">&#x27;utf-8&#x27;</span>)</span><br><span class="line">        <span class="keyword">except</span> UnicodeDecodeError:</span><br><span class="line">            <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    <span class="keyword">return</span> <span class="literal">None</span></span><br></pre></td></tr></table></figure>
+
+<p>剩下 4 位怎么补？</p>
+<ol>
+<li>密码是 23 位，已知 19 位 → 还差 4 位</li>
+<li>比赛叫 <strong>SUCTF</strong>，密码里大概率有这个标记 → 先补一个 <code>F</code></li>
+<li>还剩 3 位 → 字母数字全排列，<code>62³ ≈ 23.8 万</code> 组，绰绰有余</li>
+</ol>
+<h3 id="爆破"><a href="#爆破" class="headerlink" title="爆破"></a>爆破</h3><p>完整脚本我放在文末下载里，核心就一个循环：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">alpha = string.digits + string.ascii_letters   <span class="comment"># 数字优先，666 靠前</span></span><br><span class="line">tried = <span class="number">0</span></span><br><span class="line"><span class="keyword">for</span> a, b, c <span class="keyword">in</span> itertools.product(alpha, repeat=<span class="number">3</span>):</span><br><span class="line">    pwd = KNOWN_PWD + <span class="string">&#x27;F&#x27;</span> + a + b + c          <span class="comment"># 19 + 1 + 3 = 23</span></span><br><span class="line">    r = jasypt_decrypt(pwd.encode())</span><br><span class="line">    tried += <span class="number">1</span></span><br><span class="line">    <span class="keyword">if</span> r:</span><br><span class="line">        <span class="built_in">print</span>(<span class="string">f&quot;[*] 命中！密码 = <span class="subst">&#123;pwd&#125;</span>  (尝试 <span class="subst">&#123;tried&#125;</span> 组)&quot;</span>)</span><br><span class="line">        <span class="built_in">print</span>(<span class="string">f&quot;[+] FLAG: <span class="subst">&#123;r&#125;</span>&quot;</span>)</span><br><span class="line">        <span class="keyword">return</span></span><br></pre></td></tr></table></figure>
+
+<p>跑起来：</p>
+<p><img src="/images/suctf-checkin/brute-output.webp" alt="爆破脚本运行结果"></p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">[*] 密文 56B = 盐 12557e6c60a72581 + DES-CBC 48B，迭代 1000</span><br><span class="line">    ...已试 5000 组</span><br><span class="line">    ...已试 10000 组</span><br><span class="line">    ...已试 15000 组</span><br><span class="line">    ...已试 20000 组</span><br><span class="line">[*] 命中！密码 = SePassWordLen23SUCTF666  (尝试 23443 组)</span><br><span class="line">[+] FLAG: SUCTF&#123;338dbe11-e9f6-4e46-b1e5-eca84fb6af3f&#125;</span><br></pre></td></tr></table></figure>
+
+<p>23443 组，几秒钟的事。补的那个 <code>F</code> 猜对了，末三位是 <code>666</code>。</p>
+<h2 id="复盘：这道”签到题”教了我什么"><a href="#复盘：这道”签到题”教了我什么" class="headerlink" title="复盘：这道”签到题”教了我什么"></a>复盘：这道”签到题”教了我什么</h2><ol>
+<li><strong>容器先行</strong>。打不开的文件先看 ZIP 的 <code>compress_type</code>，95 是 XZ，0 是存储，8 是 deflate。库读不了就手动抠。</li>
+<li><strong>用状态码做第一次降噪</strong>。10931 条 404 里是找不出攻击的，<code>http.response.code == 200</code> 一条就够。</li>
+<li><strong>多信号交叉验证</strong>。UA、节奏、连接复用、路径形态 —— 四个信号同时指向 stream 50，才敢确定。</li>
+<li><strong>流量题的本质是”读文件”</strong>。LFI 三件套（cmdline &#x2F; application.properties &#x2F; BOOT-INF&#x2F;classes）几乎通吃 Spring Boot 靶机。</li>
+<li><strong>爆破要算清楚空间</strong>。<code>62³</code> 是能跑的，<code>62⁴</code> 就该考虑字典或规则了。这次恰好有个 <code>SUCTF</code> 的提示把 4 位降到 3 位。</li>
+<li><strong>PKCS5 校验不能省</strong>。不校验填充，随便一个错误密码都可能”解密成功”出乱码，白白误导自己。</li>
+</ol>
+<h2 id="附录：响应原文与脚本"><a href="#附录：响应原文与脚本" class="headerlink" title="附录：响应原文与脚本"></a>附录：响应原文与脚本</h2><p>七个响应的完整内容打包在下面（含 <code>cmdline</code> 的原始二进制、<code>/etc/passwd</code>、<code>/etc/shadow</code> 全文）：</p>
+<p><a href="/downloads/SU_Checkin-loot.zip">下载 SU_Checkin-loot.zip</a></p>
+<p>几个关键文件的原文：</p>
+<p><strong>04-hint.txt</strong></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">algorithm=PBEWithMD5AndDES</span><br></pre></td></tr></table></figure>
+
+<p><strong>05-application.properties.txt</strong></p>
+<figure class="highlight ini"><table><tr><td class="code"><pre><span class="line"><span class="attr">spring.application.name</span>=suctf</span><br><span class="line"><span class="attr">server.port</span> = <span class="number">8888</span></span><br><span class="line"><span class="attr">OUTPUT</span>=ElV+bGCnJYHVR8m23GLhprTGY0gHi/tNXBkGBtQusB/zs0uIHHoXMJoYd6oSOoKuFWmAHYrxkbg=</span><br></pre></td></tr></table></figure>
+
+<p><strong>06-root-flag.txt</strong></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">nonono</span><br></pre></td></tr></table></figure>
+
+<p><strong>03-proc-self-cmdline.bin</strong>（<code>\x00</code> 已替换为空格便于阅读）</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">java -jar suctf-0.0.1-SNAPSHOT.jar --password=SePassWordLen23SUCT</span><br></pre></td></tr></table></figure>
+
+<p><code>/etc/shadow</code> 里 root 的哈希是 <code>$6$</code>（SHA-512 crypt），当时也试着爆了一下，没出结果 —— 说明出题人没打算让你走这条路，真正的钥匙还是 <code>cmdline</code> 里那 19 位。</p>
+]]></content>
+      <categories>
+        <category>CTF</category>
+      </categories>
+      <tags>
+        <tag>CTF</tag>
+        <tag>Misc</tag>
+        <tag>流量分析</tag>
+        <tag>Wireshark</tag>
+        <tag>Jasypt</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>vespera</title>
+    <url>/2026/10/23/vespera/</url>
+    <content><![CDATA[<p>afsgsd</p>
+]]></content>
+  </entry>
+  <entry>
+    <title>给了 φ 就等于给了钥匙，而 DSA 又复用了同一个 k —— 第二届长城杯 · known_phi 题解</title>
+    <url>/2026/12/08/known-phi-greatwall-2022-crypto/</url>
+    <content><![CDATA[<blockquote>
+<p><strong>Crypto · 多素数 RSA + DSA 签名 · 按解题时的思路顺序复盘</strong></p>
+<p>题目入口：<code>known_phi.zip</code> → <code>task.py</code>（源码 + 注释里的输出数据）</p>
+<p>最终 flag：<code>flag{ea16de7-1981-11ed-b58f}</code></p>
+<p>解题链：已知 φ 分解 n → 还原被签名的两条消息 → 复用 k 解出 DSA 私钥</p>
+</blockquote>
+<p>这题的题面其实已经把答案写在一半了——名字叫 <code>known_phi</code>，而 <code>phi</code> 真的就明晃晃打印在源码注释里。剩下的一半藏在 <code>sign(m, k, ...)</code> 那个只生成一次的 <code>k</code> 上。</p>
+<h2 id="先看它到底给了什么"><a href="#先看它到底给了什么" class="headerlink" title="先看它到底给了什么"></a>先看它到底给了什么</h2><p>源码不复杂，去掉干扰后核心就这几行：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">sign</span>(<span class="params">m, k, x, p, q, g</span>):</span><br><span class="line">    hm = bytes_to_long(sha256(m).digest())</span><br><span class="line">    r = <span class="built_in">pow</span>(g, k, p) % q</span><br><span class="line">    s = (hm + x*r) * inverse(k, q) % q</span><br><span class="line">    <span class="keyword">return</span> r, s</span><br><span class="line"></span><br><span class="line">n, phi, n_factors = gen(<span class="number">256</span>)          <span class="comment"># n = p*q*r*s，四个 256 位素数</span></span><br><span class="line">n_factors = <span class="built_in">sorted</span>(n_factors)</span><br><span class="line">m1 = long_to_bytes(n_factors[<span class="number">0</span>] + n_factors[<span class="number">3</span>])</span><br><span class="line">m2 = long_to_bytes(n_factors[<span class="number">1</span>] + n_factors[<span class="number">2</span>])</span><br><span class="line"></span><br><span class="line">key = DSA.generate(<span class="number">2048</span>)</span><br><span class="line"><span class="keyword">assert</span> q &gt; x                          <span class="comment"># x = bytes_to_long(flag)</span></span><br><span class="line">k = random.randint(<span class="number">1</span>, q-<span class="number">1</span>)            <span class="comment"># ← 只生成了一次</span></span><br><span class="line">r1, s1 = sign(m1, k, x, p, q, g)</span><br><span class="line">r2, s2 = sign(m2, k, x, p, q, g)</span><br></pre></td></tr></table></figure>
+
+<p>三个观察：</p>
+<ol>
+<li><code>n</code> 是 1024 位、由四个 256 位素数乘起来的。单看 <code>n</code> 基本没救——256 位因子约 77 位十进制，ECM 常规资源下根本摸不到。</li>
+<li><code>phi</code> 给了。<strong>这是一把钥匙</strong>，多素数也不例外。</li>
+<li>两次签名共用同一个 <code>k</code>，所以注释里 <code>r1</code> 和 <code>r2</code> 是同一个数。这不是巧合，是漏洞。</li>
+</ol>
+<h2 id="为什么给了-φ-就等于给了钥匙"><a href="#为什么给了-φ-就等于给了钥匙" class="headerlink" title="为什么给了 φ 就等于给了钥匙"></a>为什么给了 φ 就等于给了钥匙</h2><p>以前做两素数 RSA 时，已知 <code>phi</code> 的解法是背下来的：<code>p + q = n - phi + 1</code>，然后解一元二次方程。所以第一次看到「四个素数」时我愣了一下——这个公式没法用了。</p>
+<p>但其实那条公式只是特例。真正起作用的不是 <code>p+q</code>，而是我们能造出 <strong>λ(n) 的一个倍数</strong>：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">d = e⁻¹ mod φ        ⟹   e·d − 1 ≡ 0 (mod φ)</span><br><span class="line">                     ⟹   e·d − 1 是 λ(n) 的倍数</span><br></pre></td></tr></table></figure>
+
+<p>只要手里有 λ(n) 的倍数，就有标准的分解流程：把它写成 <code>2^t · u</code>（<code>u</code> 为奇数），随机取 <code>a</code>，先算 <code>a^u</code>，再反复平方。总有一次会撞上「<code>y ≡ 1 (mod n)</code>，而上一轮的 <code>x</code> 既不是 <code>1</code> 也不是 <code>n−1</code>」——这时 <code>gcd(x−1, n)</code> 就是一个非平凡因子。</p>
+<p>拆出来的两块可能还是合数，但对子模数来说，<code>e·d−1</code> 仍然是它 φ 的倍数，所以<strong>同一个 <code>d</code> 可以一路用到拆干净</strong>，不需要重新算。本题 <code>e·d − 1 = 2^9 · u</code>，四个因子都稳定解得出来，拼起来验算 <code>p·q·r·s == n</code> 成立。</p>
+<p>这一步给我的教训是：别背公式，记结论背后的「为什么能用」。公式会随参数个数失效，原理不会。</p>
+<h2 id="那两个被注释掉的-m-是什么"><a href="#那两个被注释掉的-m-是什么" class="headerlink" title="那两个被注释掉的 m 是什么"></a>那两个被注释掉的 m 是什么</h2><figure class="highlight python"><table><tr><td class="code"><pre><span class="line">m1 = long_to_bytes(n_factors[<span class="number">0</span>] + n_factors[<span class="number">3</span>])   <span class="comment"># 最小 + 最大</span></span><br><span class="line">m2 = long_to_bytes(n_factors[<span class="number">1</span>] + n_factors[<span class="number">2</span>])   <span class="comment"># 中间两个</span></span><br></pre></td></tr></table></figure>
+
+<p><code>n_factors</code> 排过序，所以顺序是确定的。四个因子按大小排好后，第 1 个配第 4 个、第 2 个配第 3 个，这个配对方式没有歧义。</p>
+<p>有个小细节值得留意：<code>long_to_bytes</code> 用的是<strong>最小字节编码</strong>，不补零。本题两条消息都是 33 字节、首字节 <code>0x01</code>，所以直接转就行；但如果哪次和刚好是 31 字节，手动补了个前导零，哈希就对不上了。这种地方不看一眼实现很容易翻车。</p>
+<h2 id="真正致命的是-k"><a href="#真正致命的是-k" class="headerlink" title="真正致命的是 k"></a>真正致命的是 k</h2><p>DSA 的签名式子是：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">s = (h + x·r) · k⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>两条消息、<strong>同一个</strong> <code>k</code>，于是 <code>r</code> 也相同。两式相减，<code>x</code> 直接消掉：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">s1 − s2 = (h1 − h2) · k⁻¹ mod q</span><br><span class="line">⟹  k = (h1 − h2) · (s1 − s2)⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>拿到 <code>k</code> 就回到任意一条式子：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">x = (s1·k − h1) · r⁻¹ mod q</span><br></pre></td></tr></table></figure>
+
+<p>而源码里 <code>x = bytes_to_long(flag)</code>，私钥本身就是 flag。<code>assert q &gt; x</code> 也不是随便写的——它保证了 flag 能塞进模数里，顺带说明作者就打算让你这么拿。</p>
+<p>顺带说一句，题面有个小笔误：<code>s1</code> 被 <code>print</code> 了两次，<code>r2</code> 的值其实就是 <code>r1</code>。不影响解题，只要确认两次签名的 <code>r</code> 相同就够了。</p>
+<h2 id="完整脚本"><a href="#完整脚本" class="headerlink" title="完整脚本"></a>完整脚本</h2><p>依赖只有 pycryptodome，判素用的自带小素数试除 + Miller-Rabin，不需要 sympy：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># -*- coding: utf-8 -*-</span></span><br><span class="line"><span class="string">&quot;&quot;&quot;第二届长城杯 - Crypto - known_phi&quot;&quot;&quot;</span></span><br><span class="line"><span class="keyword">from</span> math <span class="keyword">import</span> gcd</span><br><span class="line"><span class="keyword">from</span> random <span class="keyword">import</span> randrange</span><br><span class="line"><span class="keyword">from</span> hashlib <span class="keyword">import</span> sha256</span><br><span class="line"><span class="keyword">from</span> Crypto.Util.number <span class="keyword">import</span> long_to_bytes, inverse</span><br><span class="line"></span><br><span class="line">n = <span class="number">104228256293611313959676852310116852553951496121352860038971098657350022997841589403091722735802150153734050783858816709247647536393314564077002364012463220999962114186339228164032217361145009468516448617173972835797623658266515762201804936729547278758839604969469770650218191574897316410254695420895895051693</span></span><br><span class="line">phi = <span class="number">104228256293611313959676852310116852553951496121352860038971098657350022997837434645707418205268240995284026522165519145773852565112344453740579163420312890001524537570675468046604347184376661743552799809753709321949095844960227307733389258381950812717245522599433727311919405966404418872873961877021696812800</span></span><br><span class="line">q = <span class="number">24513014442114004234202354110477737650785387286781126308169912007819</span></span><br><span class="line">s1 = <span class="number">764450933738974696530033347966845551587903750431946039815672438603</span></span><br><span class="line">r1 = <span class="number">8881880595434882344509893789458546908449907797285477983407324325035</span></span><br><span class="line">r2 = <span class="number">8881880595434882344509893789458546908449907797285477983407324325035</span></span><br><span class="line">s2 = <span class="number">22099482232399385060035569388467035727015978742301259782677969649659</span></span><br><span class="line">e = <span class="number">65537</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">is_prime</span>(<span class="params">x, rounds=<span class="number">24</span></span>):</span><br><span class="line">    <span class="keyword">if</span> x &lt; <span class="number">2</span>:</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">False</span></span><br><span class="line">    <span class="keyword">for</span> p <span class="keyword">in</span> (<span class="number">2</span>, <span class="number">3</span>, <span class="number">5</span>, <span class="number">7</span>, <span class="number">11</span>, <span class="number">13</span>, <span class="number">17</span>, <span class="number">19</span>, <span class="number">23</span>, <span class="number">29</span>, <span class="number">31</span>, <span class="number">37</span>):</span><br><span class="line">        <span class="keyword">if</span> x % p == <span class="number">0</span>:</span><br><span class="line">            <span class="keyword">return</span> x == p</span><br><span class="line">    d, s = x - <span class="number">1</span>, <span class="number">0</span></span><br><span class="line">    <span class="keyword">while</span> d % <span class="number">2</span> == <span class="number">0</span>:</span><br><span class="line">        d //= <span class="number">2</span></span><br><span class="line">        s += <span class="number">1</span></span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(rounds):</span><br><span class="line">        a = randrange(<span class="number">2</span>, x - <span class="number">1</span>)</span><br><span class="line">        y = <span class="built_in">pow</span>(a, d, x)</span><br><span class="line">        <span class="keyword">if</span> y <span class="keyword">in</span> (<span class="number">1</span>, x - <span class="number">1</span>):</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(s - <span class="number">1</span>):</span><br><span class="line">            y = <span class="built_in">pow</span>(y, <span class="number">2</span>, x)</span><br><span class="line">            <span class="keyword">if</span> y == x - <span class="number">1</span>:</span><br><span class="line">                <span class="keyword">break</span></span><br><span class="line">        <span class="keyword">else</span>:</span><br><span class="line">            <span class="keyword">return</span> <span class="literal">False</span></span><br><span class="line">    <span class="keyword">return</span> <span class="literal">True</span></span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">factor_with_phi</span>(<span class="params">N, phi</span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;e*d-1 是 lambda(N) 的倍数，用它找非平凡平方根拆解 N&quot;&quot;&quot;</span></span><br><span class="line">    d = inverse(e, phi)</span><br><span class="line">    k, t, u = e * d - <span class="number">1</span>, <span class="number">0</span>, e * d - <span class="number">1</span></span><br><span class="line">    <span class="keyword">while</span> u % <span class="number">2</span> == <span class="number">0</span>:</span><br><span class="line">        u //= <span class="number">2</span></span><br><span class="line">        t += <span class="number">1</span></span><br><span class="line">    out, stack = [], [N]</span><br><span class="line">    <span class="keyword">while</span> stack:</span><br><span class="line">        cur = stack.pop()</span><br><span class="line">        <span class="keyword">if</span> cur == <span class="number">1</span>:</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        <span class="keyword">if</span> is_prime(cur):</span><br><span class="line">            out.append(cur)</span><br><span class="line">            <span class="keyword">continue</span></span><br><span class="line">        f = <span class="literal">None</span></span><br><span class="line">        <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(<span class="number">200</span>):</span><br><span class="line">            a = randrange(<span class="number">2</span>, cur - <span class="number">1</span>)</span><br><span class="line">            x = <span class="built_in">pow</span>(a, u, cur)</span><br><span class="line">            <span class="keyword">if</span> x <span class="keyword">in</span> (<span class="number">1</span>, cur - <span class="number">1</span>):</span><br><span class="line">                <span class="keyword">continue</span></span><br><span class="line">            <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(t):</span><br><span class="line">                y = <span class="built_in">pow</span>(x, <span class="number">2</span>, cur)</span><br><span class="line">                <span class="keyword">if</span> y == <span class="number">1</span>:</span><br><span class="line">                    g = gcd(x - <span class="number">1</span>, cur)</span><br><span class="line">                    <span class="keyword">if</span> <span class="number">1</span> &lt; g &lt; cur:</span><br><span class="line">                        f = g</span><br><span class="line">                    <span class="keyword">break</span></span><br><span class="line">                <span class="keyword">if</span> y == cur - <span class="number">1</span>:</span><br><span class="line">                    <span class="keyword">break</span></span><br><span class="line">                x = y</span><br><span class="line">            <span class="keyword">if</span> f:</span><br><span class="line">                <span class="keyword">break</span></span><br><span class="line">        <span class="keyword">if</span> f <span class="keyword">is</span> <span class="literal">None</span>:</span><br><span class="line">            <span class="keyword">raise</span> RuntimeError(<span class="string">&quot;分解失败，重跑一次&quot;</span>)</span><br><span class="line">        stack.extend([f, cur // f])</span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">sorted</span>(out)</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 1</span></span><br><span class="line">primes = factor_with_phi(n, phi)</span><br><span class="line"><span class="keyword">assert</span> <span class="built_in">len</span>(primes) == <span class="number">4</span> <span class="keyword">and</span> primes[<span class="number">0</span>] * primes[<span class="number">1</span>] * primes[<span class="number">2</span>] * primes[<span class="number">3</span>] == n</span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 2</span></span><br><span class="line">m1 = long_to_bytes(primes[<span class="number">0</span>] + primes[<span class="number">3</span>])</span><br><span class="line">m2 = long_to_bytes(primes[<span class="number">1</span>] + primes[<span class="number">2</span>])</span><br><span class="line">h1 = <span class="built_in">int</span>.from_bytes(sha256(m1).digest(), <span class="string">&quot;big&quot;</span>)</span><br><span class="line">h2 = <span class="built_in">int</span>.from_bytes(sha256(m2).digest(), <span class="string">&quot;big&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="comment"># Step 3</span></span><br><span class="line"><span class="keyword">assert</span> r1 == r2</span><br><span class="line">kk = (h1 - h2) * inverse(s1 - s2, q) % q</span><br><span class="line">x = (s1 * kk - h1) * inverse(r1, q) % q</span><br><span class="line"></span><br><span class="line"><span class="keyword">assert</span> (h1 + x * r1) * inverse(kk, q) % q == s1</span><br><span class="line"><span class="keyword">assert</span> (h2 + x * r2) * inverse(kk, q) % q == s2</span><br><span class="line"><span class="built_in">print</span>(long_to_bytes(x).decode())</span><br></pre></td></tr></table></figure>
+
+<p>跑出来是这样：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">[+] n 分解为 4 个素数:</span><br><span class="line">    87835491118288540715995802690214012778910595141140880257454164067662889225787 (256 bit)</span><br><span class="line">    92128261871628241975522014503893089775204276818952562864868068434189077323911 (256 bit)</span><br><span class="line">    112949642503320513342506215562619543574731838853984060837858943255064878544009 (256 bit)</span><br><span class="line">    114034877389817517986186253205403596431234414440955842208884285396147740113161 (256 bit)</span><br><span class="line">[+] m1 = 01be4e945d1e376d8a35a349b96c8fe01315ac7fe11378475057739055273c8744</span><br><span class="line">[+] m2 = 01c565fb02c6c695b5f1b6d6fd9c09a0a7705bcc533d130c27f59c287a6c769510</span><br><span class="line">[+] 两条签名均验证通过</span><br><span class="line">[FLAG] flag&#123;ea16de7-1981-11ed-b58f&#125;</span><br></pre></td></tr></table></figure>
+
+<p>最后那两行 <code>assert</code> 是我给自己加的保险：<strong>用恢复出来的 <code>(k, x)</code> 重新算一遍两条签名，和题面给的值比</strong>。只有一模一样才算解对，不然很可能只是碰上了一个凑巧的数。</p>
+<h2 id="这题让我记住的两件事"><a href="#这题让我记住的两件事" class="headerlink" title="这题让我记住的两件事"></a>这题让我记住的两件事</h2><p><strong>第一，公式是特例，原理才是通法。</strong> 四素数一摆出来，<code>p+q = n−φ+1</code> 立刻失效，但「λ 的倍数 → 找非平凡平方根」这条路对所有素数个数都成立。</p>
+<p><strong>第二，密码题里最贵的错误通常只有两三行。</strong> 这题的四素数、2048 位 DSA 参数看着都很唬人，实际致命点只是 <code>k</code> 少生成了一次。真实协议里这类问题的名字叫 nonce reuse，ECDSA&#x2F;DSA 上出过不少实际事故。</p>
+<p>至于 flag 本身——<code>flag{ea16de7-1981-11ed-b58f}</code>——私钥就是它的那一刻，这题就已经结束了。</p>
+]]></content>
+      <categories>
+        <category>CTF</category>
+      </categories>
+      <tags>
+        <tag>CTF</tag>
+        <tag>Crypto</tag>
+        <tag>RSA</tag>
+        <tag>DSA</tag>
+        <tag>数论</tag>
+      </tags>
+  </entry>
+</search>
